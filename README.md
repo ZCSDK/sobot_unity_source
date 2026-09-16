@@ -376,18 +376,8 @@ SobotClientSDKTest/Assets/Plugins/Sobot/ZCSobotApi.cs
 - iOS `SobotUnityBridge.mm` 是否读取该 JSON 字段并设置到智齿 iOS SDK。
 - `StartPage.cs` 是否需要补充 Demo 参数。
 
-## 11. 开源前建议检查
 
-发布到 GitHub 前建议确认：
-
-- 删除不应公开的账号、密钥、测试用户信息、证书、描述文件。
-- Demo 中的 `APP_KEY` 和 `PARTNER_ID` 改成占位值或说明值。
-- 清理 Unity 临时目录，例如 `Library/`、`Temp/`、`Obj/`、`Build/`。
-- 确认 `.gitignore` 覆盖 Unity 常见中间产物。
-- 确认 iOS 原生 SDK、Android Maven SDK 的分发许可允许开源仓库包含或引用。
-- 确认 `SobotClientSDK.unitypackage` 是否需要随仓库发布，或改为 Release 附件发布。
-
-## 12. 推荐阅读顺序
+## 11. 推荐阅读顺序
 
 新用户建议按以下顺序阅读：
 
