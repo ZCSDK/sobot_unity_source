@@ -8,6 +8,46 @@
 #import <SobotCommon/SobotCommon.h>
 #import <SobotChatClient/SobotChatClientCache.h>
 
+/**
+ * 新版满意度邀评流程发布开关，默认关闭。
+ * 0：保持2026-11-20需求开始前的评价行为，包含原资格查询和原记频。
+ * 1：启用MANUAL/SYSTEM来源、新查询参数、loading及展示后记频。
+ * SobotChatClient与SobotKit须使用相同取值重新编译；宿主宏不改变预编译SDK。
+ */
+#ifndef SOBOT_ENABLE_NEW_EVALUATION
+#define SOBOT_ENABLE_NEW_EVALUATION 0
+#endif
+
+// 构建时只接受0或1，避免错误配置意外开启新需求。
+#if SOBOT_ENABLE_NEW_EVALUATION != 0 && SOBOT_ENABLE_NEW_EVALUATION != 1
+#error SOBOT_ENABLE_NEW_EVALUATION_must_be_0_or_1
+#endif
+
+/**
+ * 大模型 SSE 后台短时保活与回前台历史恢复总开关。
+ *
+ * 1（默认）：启用 beginBackgroundTask 和前台历史对账。
+ * 0：编译期完全移除上述增量逻辑，恢复为改造前的 SSE 后台行为。
+ *
+ * 发包时可直接修改本默认值，也可在 Build Settings > Preprocessor Macros 中传入
+ * SOBOT_ENABLE_AI_BACKGROUND_STREAM_RECOVERY=0 覆盖，无需宿主增加后台 capability。
+ */
+#ifndef SOBOT_ENABLE_AI_BACKGROUND_STREAM_RECOVERY
+#define SOBOT_ENABLE_AI_BACKGROUND_STREAM_RECOVERY 1
+#endif
+
+/**
+ * REQ-7132210170 在线访客附件类型限制发布开关（不作用于留言）。
+ * 1（默认）：启用上传前类型校验及文件单选；0：跳过本地类型校验并恢复文件多选。
+ * 原有大小限制、服务端上传拒绝及失败重试不受开关影响。
+ * 可修改此默认值，或在编译 SobotKit 时通过 Preprocessor Macros 传入
+ * SOBOT_ENABLE_VISITOR_FILE_TYPE_LIMIT=0；仅修改宿主 App 的宏不会改变已编译的 SDK。
+ * 配置模型字段/解析和语言资源始终保留，避免切换开关改变模型接口。
+ */
+#ifndef SOBOT_ENABLE_VISITOR_FILE_TYPE_LIMIT
+#define SOBOT_ENABLE_VISITOR_FILE_TYPE_LIMIT 1
+#endif
+
 // 国际化
 #define SobotKitLocalString(key) [SobotChatClientCache localKitString:key]
 #define SobotKitIsRTLLayout [SobotChatClientCache checkKitIsRTLLayout]
@@ -170,6 +210,11 @@ typedef NS_ENUM(NSInteger, ZCNetWorkCode) {
      *  有编码错误。
      */
     ZC_KNOWNCODE_FAIL = -3,
+
+    /**
+     *  上传文件类型不支持。
+     */
+    ZC_NETWORK_UPLOAD_UNSUPPORTED_FILE_TYPE = -4,
 };
 
 /**

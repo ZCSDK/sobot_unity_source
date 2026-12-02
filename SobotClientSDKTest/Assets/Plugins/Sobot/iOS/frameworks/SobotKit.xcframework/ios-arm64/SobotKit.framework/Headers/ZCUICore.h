@@ -193,6 +193,15 @@ typedef void (^ChangeLanguageBlock)(ZCLanguageModel *_Nonnull model,NSDictionary
 // 临时变量记录当前是否是排队中
 @property(nonatomic,assign)BOOL isWaiting;
 
+/**
+ * 记录当前会话内已经被消费的待发送商品卡片 key。
+ *
+ *  待发送商品卡片是 SDK 根据 kitInfo.productInfo 本地生成的临时消息，
+ *  服务端不会下发一个独立状态来标记它是否已经发送过。这里用 cid + link + title
+ *  生成 key，作为全局状态控制同一会话内是否还允许再次展示这张本地卡片。
+ */
+@property(nonatomic,copy) NSString * _Nullable sendGoodsCardHiddenKey;
+
 @property(nonatomic,strong) NSMutableArray * _Nullable cids;
 @property(nonatomic,strong) NSMutableArray * _Nullable chatMessages;
 @property(nonatomic,weak) id<ZCUICoreDelegate> _Nullable delegate;
@@ -204,6 +213,10 @@ typedef void (^ChangeLanguageBlock)(ZCLanguageModel *_Nonnull model,NSDictionary
 
 // 录音消息，已弃用
 @property(nonatomic,strong) SobotChatMessage * _Nullable recordModel;
+// 是否正在请求是否有留言更新
+@property(nonatomic,assign) BOOL isCheckUserTicket;
+// 记录当前节点状态，用来判断是否可以调用留言有更新的条件
+@property(nonatomic,assign) int chatEventState;
 
 
 // 滑动时，记录已阅读的消息
@@ -259,6 +272,28 @@ typedef void (^ChangeLanguageBlock)(ZCLanguageModel *_Nonnull model,NSDictionary
 
 // 发送商品卡片
 -(void)sendProductInfo:(ZCProductInfo *_Nonnull)productInfo resultBlock:(nonnull void (^)(NSString * _Nonnull, int code))ResultBlock;
+
+/**
+ * 判断当前 productInfo 对应的待发送商品卡片是否允许展示。
+ *
+ * 开关关闭时始终返回 YES，保持历史逻辑；开关开启时，如果当前会话内同一张
+ * 商品卡片已经在点击发送后被标记消费，则返回 NO，避免 sendCusMsg 等刷新链路
+ * 又把已经消失的 ZCChatSendGoodsCell 加回来。
+ */
+-(BOOL)canShowCurrentSendGoodsCard;
+
+/**
+ * 在点击待发送商品卡片「发送」后，按配置立即隐藏原卡片。
+ *
+ * 本需求不依赖发送成功/失败回调，发送动作发起后即可让原卡片消失。
+ * 方法内部会先写入 sendGoodsCardHiddenKey，再从 chatMessages 中移除
+ * msgType=TipsText 且 action=SendGoods 的本地待发送商品卡片，并通知页面刷新。
+ *
+ * @return YES 表示本次确实执行了隐藏处理；NO 表示开关未开启、缺少 productInfo
+ *         或列表中没有可移除的待发送商品卡片。
+ */
+-(BOOL)hideCurrentSendGoodsCardAfterSendIfNeeded;
+
 -(void)sendMessage:(NSString *_Nonnull) content type:(SobotMessageType) msgType exParams:(NSDictionary * _Nullable) dict duration:(NSString *_Nullable) duration richType:(SobotMessageRichJsonType )richType;
 
 // 添加一个扩展对象，可以传递添加引用消息
@@ -286,6 +321,25 @@ typedef void (^ChangeLanguageBlock)(ZCLanguageModel *_Nonnull model,NSDictionary
 /// @param message 消息内容
 -(SobotChatMessage *_Nullable)addMessageToList:(SobotMessageActionType) action content:(NSString * _Nullable) content type:(SobotMessageType )msgType dict:(NSDictionary * _Nullable) message;
 -(void)addMessage:(SobotChatMessage * _Nullable) message reload:(BOOL) isReload;
+
+/// 判断消息是否为大模型静默轮询产生的内部提醒消息。
+/// 方法会校验 message、exParams 及标记值的运行时类型，避免异常值（如 NSNull）触发崩溃。
+/// @param message 待判断的聊天消息。
+-(BOOL)isNoSpeakPollingMessage:(SobotChatMessage * _Nullable)message;
+
+/// 接收大模型静默轮询产生的独立提醒消息。
+/// 聊天页面可实时回显时走现有机器人消息链路；离页或消息容器恢复期间直接写入共享的会话消息数组。
+/// @param message 静默轮询已经解析完成的机器人文本消息。
+-(void)receiveNoSpeakPollingMessage:(SobotChatMessage * _Nullable)message;
+
+/// 标记聊天页面正在进入或退出切换，当前 chatMessages 容器暂不可用。
+/// 切换窗口到达的静默消息会从 platformInfo.messageArr 取得共享会话容器，避免写入尚未恢复完成的页面引用。
+-(void)prepareNoSpeakMessageStoreForPageTransition;
+
+/// 普通退出聊天页面时保留当前会话的消息容器。
+/// 这里保存的是 chatMessages 数组本身，不做 mutableCopy；这样页面离开后，
+/// 大模型 SSE 对已有消息的更新以及后续新增消息都会继续落在同一个会话数组中。
+-(void)persistCurrentSessionMessageStoreForPageExit;
 
 
 /// 移除指定类型消息
@@ -329,6 +383,28 @@ typedef void (^ChangeLanguageBlock)(ZCLanguageModel *_Nonnull model,NSDictionary
 -(BOOL)checkSatisfacetion:(BOOL) isEvalutionAdmin type:(SobotSatisfactionFromSrouce ) type;
 // 邀请评价是，有值了
 -(BOOL)checkSatisfacetion:(BOOL) isEvalutionAdmin type:(SobotSatisfactionFromSrouce ) type rating:(int) rating resolve:(int) resolve;
+/// 调用 isComment 接口检查是否可自动邀评。
+/// 接口成功且 isComment=0 时执行 passBlock；接口成功但 isComment 非 0 时执行 blockBlock 并静默拦截；接口失败时执行 failBlock，由调用方回到原有本地判断逻辑。
+/// @param passBlock 可邀评时的继续流程。
+/// @param blockBlock 不可邀评时的静默拦截流程，参数为服务端返回的 isComment。
+/// @param failBlock 接口失败或异常时的降级流程。
+-(void)checkInviteFrequencyWithPass:(void (^_Nullable)(void))passBlock block:(void (^_Nullable)(NSInteger isComment))blockBlock fail:(void (^_Nullable)(void))failBlock;
+/// 在评价弹窗/入口已经实际展示后记录邀评次数。
+/// 只记录自动邀评，不用于主动评价或客服手动邀评；失败仅写日志，不影响用户继续评价。
+-(void)recordInviteFrequencyIfNeeded;
+#if SOBOT_ENABLE_NEW_EVALUATION
+// 本次评价改动仅在开启宏时编译；关闭保留原流程。
+/// 新SYSTEM查询：复用loading/短超时；current为NO时调用方只释放状态，不操作旧页面。
+-(void)checkSystemInviteWithParams:(SobotSatisfactionParams *)params result:(void (^)(BOOL allowed, BOOL current))result;
+/// 取消指定操作的等待及后续展示；仅清理仍属于该操作的上下文，不取消其他入口的请求。
+-(void)cancelSystemInviteWithParams:(SobotSatisfactionParams *)params;
+/// 资格允许后沿原配置加载和Sheet事件展示，保留Close导航语义；失败交还调用方结束返回。
+-(void)showSystemInviteWithParams:(SobotSatisfactionParams *)params result:(void (^)(BOOL shown, BOOL current))result;
+/// SYSTEM弹窗实际展示后记频一次，使用本次参数中的原uid。
+-(void)recordSystemInviteWithParams:(SobotSatisfactionParams *)params;
+/// SYSTEM卡片首次实际展示后记频，标记保存到消息，避免Cell复用导致重复。
+-(void)recordSystemInviteMessage:(SobotChatMessage *)message;
+#endif
 // 邀请评价，提交
 - (void)commitSatisfactionWithIsResolved:(int)isResolved Rating:(int)rating problem:(NSString *) problem scoreFlag:(float)scoreFlag scoreExplain:(NSString * _Nullable) scoreExplain checkScore:(ZCLibSatisfaction *) model;
 
@@ -395,6 +471,10 @@ typedef void (^ChangeLanguageBlock)(ZCLanguageModel *_Nonnull model,NSDictionary
 -(void)setIsShowFormPage:(BOOL)isShow;
 #pragma mark -- 获取询前表单是否可以显示
 -(BOOL)getIsShowFormPage;
+
+// 重后台回到前台，或者锁屏到解锁之后检查是否有留言更新状态
+-(void)checkUserTicketAndNodeState;
+
 #pragma mark -- 初始化完成后渲染页面数据
 -(void)initUIAndGetCidMsg;
 #pragma mark -- 转人工不成功 跳转留言 点击了技能组中的留言

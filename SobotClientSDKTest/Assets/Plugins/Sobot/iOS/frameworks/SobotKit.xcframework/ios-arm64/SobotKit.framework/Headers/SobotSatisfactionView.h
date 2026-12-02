@@ -63,6 +63,17 @@ typedef NS_ENUM(NSInteger, SobotSatisfactionFromSrouce) {
 
 // 用户ID
 @property (nonatomic,strong) NSString * _Nullable uid;
+#if SOBOT_ENABLE_NEW_EVALUATION
+// 本次评价改动仅在开启宏时编译；关闭保留原流程。
+// 本次人工邀请所属的原会话；主动评价仍沿原配置取值。
+@property (nonatomic,copy) NSString * _Nullable cid;
+// 协议来源MANUAL/SYSTEM，与showType的人工UI类型及fromSource导航来源分开。
+@property (nonatomic,copy) NSString * _Nullable evaluationEntry;
+// 客服209的原msgId；SDK本地SYSTEM邀请和主动评价不传。
+@property (nonatomic,copy) NSString * _Nullable inviteMsgId;
+// 本次SYSTEM展示是否已发起记频；不以网络成功与否重复计数。
+@property (nonatomic,assign) BOOL inviteFrequencyRecorded;
+#endif
 @property (nonatomic,strong) NSString * _Nullable ticketld;
 
 
@@ -130,6 +141,15 @@ NS_ASSUME_NONNULL_BEGIN
 -(void)hideKeyboard;
 
 -(void)resetKeyBoardView;
+
+// sheet 外层 safeArea 稳定后，重新刷新横屏安全区布局。
+-(void)refreshSheetLandscapeSafeAreaLayout;
+
+/// Sheet 容器统一下发当前窗口尺寸、物理安全区和键盘遮挡状态。
+/// 仅影响 inSheetView=YES 的弹层模式，聊天消息中的内嵌评价保持原布局。
+- (void)applySheetContainerSize:(CGSize)containerSize
+                 safeAreaInsets:(UIEdgeInsets)safeAreaInsets
+                 keyboardOverlap:(CGFloat)keyboardOverlap;
 
 @end
 

@@ -251,6 +251,9 @@ NS_ASSUME_NONNULL_BEGIN
 // 通用卡片信息
 @interface SobotChatCustomCardInfo: SobotBaseEntity
 
+// customCardLinkType  同步interfaceInfo中 customCardType中的值
+@property(nonatomic,copy)NSString *customCardLinkType;
+
 // customCardType    卡片动作类型，0-发送，1-自定义跳转   null 不做任何处理
 @property(nonatomic,copy)NSString *customCardType;
 
@@ -693,9 +696,6 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface SobotChatContent : SobotBaseEntity
 
-// 富文本图片尺寸缓存（使用NSCache自动管理内存）key:图片URL value:@{@"width":@(width), @"height":@(height)}
-@property (nonatomic, strong) NSCache *imageSizeCache;
-
 // msgType =0/1，图片和文本
 @property(nonatomic,copy) NSString *content;
 
@@ -798,6 +798,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic,strong) SobotChatContent *richModel;
 @property(nonatomic,strong) SobotChatRobotAnswerContent *robotAnswer;
 
+/**
+ * 大模型机器人推荐问题列表，对应接口 guessAskList 字段。
+ */
+@property(nonatomic,strong) NSMutableArray *guessAskList;
+
 // 大模型机器人 点踩点赞 传answer 提交接口使用
 @property(nonatomic,copy) NSString *ackAnswer;
 // 当前机器人 点踩标签 提示语
@@ -852,6 +857,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic,copy) NSString *nodeId;
 // 按钮的数据 字符串
 @property (nonatomic,strong) NSMutableArray *variableValueEnums;
+
+// 大模型按钮消息和卡片消息新增轮次ID，用于 AI机器人 问答
+@property (nonatomic,copy) NSString *roundId;
+
+
 // 记录当前是显示的第几页
 @property (nonatomic,assign) int currentPage;
 
@@ -883,6 +893,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic , assign) SobotMessageActionType action;
 // 提示语
 @property (nonatomic,strong) NSString  *tipsMessage;
+
+// 语言选择卡片的展示语言，只用于 SobotMessageActionTypeLanguage 本地消息，不代表用户最终选择语言
+@property (nonatomic,copy) NSString *languageSelectionDisplayLanguage;
 
 /**
  *  头像
@@ -1273,5 +1286,3 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 NS_ASSUME_NONNULL_END
-
-

@@ -64,7 +64,7 @@ Build Settings → iOS → 构建 Xcode 工程
 
 ```gradle
 dependencies {
-    implementation 'com.sobot.chat:client:+'
+    implementation 'com.sobot.chat:client_g:4.4.3'
     implementation 'com.squareup.okhttp3:okhttp:4.4.0'
     implementation 'androidx.appcompat:appcompat:1.0.0'
     implementation 'androidx.recyclerview:recyclerview:1.0.0'

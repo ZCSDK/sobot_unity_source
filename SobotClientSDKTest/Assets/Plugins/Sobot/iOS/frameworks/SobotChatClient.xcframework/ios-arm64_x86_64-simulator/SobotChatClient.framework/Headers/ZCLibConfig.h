@@ -18,6 +18,14 @@
  */
 @interface ZCLibConfig : NSObject
 
+// 配置字段与解析始终保留；发布宏仅控制 SobotKit 行为，切换时不改变模型接口。
+/// 在线访客附件类型模式：0 按系统禁止名单校验，1 仅允许企业生效名单；不自动作用于留言。
+@property (nonatomic, assign) NSInteger visitorFileTypeMode;
+/// mode=1 使用的允许后缀；接口返回值已剔除系统禁止类型，缺失时按空名单保存。
+@property (nonatomic, copy) NSArray<NSString *> *visitorAllowedFileTypes;
+/// mode=0 使用的系统禁止后缀；客户端不硬编码或补充禁止类型。
+@property (nonatomic, copy) NSArray<NSString *> *legalFileTypeList;
+
 // 4.6.3 新增 暂无客服接待的昵称
 // 无人接待昵称开关。0=关闭，1=开启。null 时按 0 处理
 @property(nonatomic,copy)NSString *topBarNoStaffNickname;
@@ -744,6 +752,10 @@
 
 @interface ZCLibOnlineCustomerParams : NSObject
 
+// 新增转人工客服ID 客服发送离线消息 的客服ID
+@property (nonatomic,strong) NSString *offlineMsgAdminId;
+
+
 // 指定客服
 @property (nonatomic,strong) NSString *chooseAdminId;
 /**
@@ -834,13 +846,13 @@ private String semanticsKeyWordQuestion;
 @property (nonatomic,strong) NSString *msgContent;
 @property (nonatomic,strong) NSString *question;
 @property (nonatomic,strong) NSString *requestText;
-
 // 0,普通消息，1，有docId的普通消息，2有docId的多伦消息  3.大模型机器人点击btn 按钮  4.大模型机器人点击自定义卡片发送消息
 @property (nonatomic,strong) NSString *questionFlag;
 @property (nonatomic,strong) NSString *docId;
 @property (nonatomic,strong) NSString *duration;
 @property (nonatomic,assign) int robotflag;
-
+// 大模型按钮 点击的轮次ID
+@property (nonatomic,strong) NSString *clickRoundId;
 // 内部知识库 fromEnum=4，机器人知识库=3 ，5快捷问
 @property (nonatomic,strong) NSString *fromEnum;
 

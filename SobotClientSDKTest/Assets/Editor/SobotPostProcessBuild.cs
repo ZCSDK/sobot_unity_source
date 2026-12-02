@@ -5,6 +5,7 @@
 
 #if UNITY_ANDROID
 using System.IO;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditor.Android;
 using UnityEngine;
@@ -34,17 +35,10 @@ public class SobotAndroidPostProcess : IPostGenerateGradleAndroidProject
 
         string content = File.ReadAllText(buildGradlePath);
 
-        // 避免重复注入
-        if (content.Contains("com.sobot.chat:client"))
-        {
-            Debug.Log("[SobotBuild] Sobot dependencies already injected, skipping.");
-            return;
-        }
-
         // 需要注入的依赖
         string sobotDeps =
             "\n    // ===== Sobot SDK (auto-injected by SobotPostProcessBuild) =====\n" +
-            "    implementation 'com.sobot.chat:client:+'\n" +
+            "    implementation 'com.sobot.chat:client_g:4.6.6'\n" +
             "    implementation 'com.squareup.okhttp3:okhttp:4.4.0'\n" +
             "    implementation 'androidx.appcompat:appcompat:1.0.0'\n" +
             "    implementation 'androidx.recyclerview:recyclerview:1.0.0'\n" +
@@ -53,6 +47,29 @@ public class SobotAndroidPostProcess : IPostGenerateGradleAndroidProject
             "    // implementation 'com.facebook.fresco:fresco:2.6.0'\n" +
             "    implementation 'com.github.bumptech.glide:glide:4.9.0'\n" +
             "    // ================================================================\n";
+
+        string patchedContent = Regex.Replace(
+            content,
+            @"\n\s*// ===== Sobot SDK \(auto-injected by SobotPostProcessBuild\) =====[\s\S]*?// ================================================================\s*\n",
+            sobotDeps);
+
+        if (patchedContent != content)
+        {
+            File.WriteAllText(buildGradlePath, patchedContent);
+            Debug.Log("[SobotBuild] Sobot dependencies refreshed in unityLibrary/build.gradle");
+            return;
+        }
+
+        if (Regex.IsMatch(content, @"com\.sobot\.chat:client(?:_g)?:"))
+        {
+            content = Regex.Replace(
+                content,
+                "implementation\\s+['\\\"]com\\.sobot\\.chat:client(?:_g)?:[^'\\\"]+['\\\"]",
+                "implementation 'com.sobot.chat:client_g:4.6.6'");
+            File.WriteAllText(buildGradlePath, content);
+            Debug.Log("[SobotBuild] Existing Sobot dependency version refreshed in unityLibrary/build.gradle");
+            return;
+        }
 
         // 在 dependencies { 块的末尾 } 前插入
         int depsIndex = content.LastIndexOf("dependencies {");

@@ -40,6 +40,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 -(void)jumpDocumentVC:(UIViewController*)docVC;
 
+/// 输入区已根据键盘最终 frame 确认实际显隐状态。
+/// 控制器据此在手机紧凑横屏临时隐藏/恢复原导航类型。
+- (void)chatViewSystemKeyboardVisibleDidChange:(BOOL)visible
+                              compactLandscape:(BOOL)compactLandscape
+                                      duration:(NSTimeInterval)duration
+                                       options:(UIViewAnimationOptions)options;
+
 @end
 
 @interface ZCChatView : UIView
@@ -54,6 +61,10 @@ NS_ASSUME_NONNULL_BEGIN
 // 更新数据
 -(void)viewReloadTableData;
 
+/// 横竖屏或容器尺寸切换时，重置“换业务”悬浮按钮到默认吸附位置。
+/// 与 viewReloadTableData 分开，避免普通消息刷新把用户拖拽后的位置重置。
+-(void)updateChangeRobotButtonForSizeTransition;
+
 -(void)beginAniantions;
 
 /// 是否为点击关闭按钮
@@ -66,10 +77,6 @@ NS_ASSUME_NONNULL_BEGIN
 -(UITextView *)getChatTextView;
 
 -(void)hiddenKeyboard;
-
-/// 阶段一:启用自适应布局接管(默认 NO,opt-in)
-/// host VC 在创建 ZCChatView 之后 set 一次;ZCChatView 会向下传到 _keyboardTools
-@property (nonatomic, assign) BOOL enableAdaptiveLayout;
 @end
 
 NS_ASSUME_NONNULL_END

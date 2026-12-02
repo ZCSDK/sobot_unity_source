@@ -11,7 +11,6 @@ public class StartPage : MonoBehaviour
 {
     // 替换为你在智齿管理平台获取的 AppKey
     private const string APP_KEY = "1c1da2c0aad047d7ba1d14ecd18ae4f6";
-
     // 用户唯一标识（实际使用时应传入真实用户 ID，不能写死）
     private const string PARTNER_ID = "znw12345";
 
@@ -303,6 +302,7 @@ public class StartPage : MonoBehaviour
             isCloseAfterEvaluation = true,
             isOpenEvaluation = true,
             isShowEvaluation = true,
+            leaveParamsExtends = CreateDemoLeaveParamsExtendsJson(),
             goodsTitle = "商品名字",
             goodsLabel = "30.5$",
             goodsDesc = "商品描述",
@@ -342,6 +342,17 @@ public class StartPage : MonoBehaviour
   ""deciId"": ""a457f4dfe92842f8a11d1616c1c58dc1"",
   ""key2"": ""123456""
 }";
+    }
+
+    private string CreateDemoLeaveParamsExtendsJson()
+    {
+        return @"[
+  {
+    ""fieldId"": ""d3d563c7865f4ff8948efd4a2118395d"",
+    ""fieldValue"": ""数据19999999"",
+    ""fieldVariableName"": ""qudao""
+  }
+]";
     }
 
     private string CreateDemoGoodsJson()
@@ -513,3 +524,4 @@ public class StartPage : MonoBehaviour
 }";
     }
 }
+

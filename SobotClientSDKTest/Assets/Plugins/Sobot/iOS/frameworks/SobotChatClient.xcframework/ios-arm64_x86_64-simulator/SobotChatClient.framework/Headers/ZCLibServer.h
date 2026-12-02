@@ -11,10 +11,55 @@
 #import <SobotChatClient/ZCLibConfig.h>
 NS_ASSUME_NONNULL_BEGIN
 
+@class SobotChatMessage;
+
+/// 当前大模型流式请求的历史对账完成后通知 Kit；通知对象包含 appKey、uid、cid、requestId。
+FOUNDATION_EXPORT NSString * const SobotAIAgentHistoryReconciledNotification;
+/// 当前 AI 请求、排队任务及最终转人工交付均已收口；Kit 可重新检查尚未发出的补查。
+FOUNDATION_EXPORT NSString * const SobotAIAgentQueueIdleNotification;
+
 typedef void(^SobotKitResultBlock)(ZCNetWorkCode code,id _Nullable obj,NSDictionary *_Nullable dict,NSString *_Nullable jsonString);
 
 /// <#Description#>
 @interface ZCLibServer : NSObject
+
+/// 在获得有效 uid/config 后显式准备当前大模型会话。
+/// 会话保持重新进入时会复用原 token，不会重复提交已入队请求。
++(void)prepareCurrentAIAgentSessionIfNeeded;
+
+/// 真正重建会话、退出登录或销毁 SDK 时统一废弃 AI active/pending。
+/// 普通离开聊天页不能调用该方法。
++(void)invalidateCurrentAIAgentSession;
+
+/// 真正发起用户手动转人工请求前，冻结当时已接受的 AI 批次。
++(void)beginAIAgentPreservationForTransfer;
+
+/// 转人工请求返回后结束“新 Context 自动加入保活批次”的时间窗。
++(void)endAIAgentPreservationForTransfer;
+
+/// 手动转人工已成功，将冻结批次切换为“人工态下旧 AI 只回显”。
++(void)markPreservedAIAgentBatchAsHumanContinuation;
+
+/// Kit 层用于识别人工态下的旧 AI 回调，避免重复转人工或改写人工会话状态。
++(BOOL)isAIAgentContinuationMessage:(nullable SobotChatMessage *)message;
+
+/// 查询当前会话未交付的大模型转人工指令；result 为 nil 表示请求或响应无效。
+/// 该接口返回的 needTransfer=true 会被服务端消费，调用方必须自行处理去重和后续转人工。
++(void)getAIAgentPendingTransferWithUid:(NSString *)uid
+                                     cid:(NSString *)cid
+                                  result:(void (^)(NSDictionary * _Nullable data))resultBlock;
+
+/// 只读当前 FIFO 和转人工交付状态；必须在主线程调用，不包含 Kit 自己的离页事件缓存。
++(BOOL)hasUnfinishedAIAgentWork;
+
+/// 已取得的补转结果复用原 FIFO 候选和边界；已有候选优先，后续有效 SSE 可覆盖补转候选。
+/// message 必须是独立快照；delivery 不得捕获可变会话身份，交付前仍需复核原会话。
+/// 必须在主线程调用；正常队列失效化会连同候选一起释放 delivery。
++(void)deliverPendingTransferMessage:(SobotChatMessage *)message delivery:(dispatch_block_t)delivery;
+
+/// Parser 的 delay 轮询收到当前 requestId 有效回包时刷新 watchdog。
+/// 该入口只供 SobotChatClient 内部使用，旧 requestId 调用会被忽略。
++(void)touchCurrentAIAgentRequestWithId:(NSString *)requestId;
 
 /// 查询appkey企业配置信息
 /// @param appkey 当前appkey
@@ -193,7 +238,19 @@ typedef void(^SobotKitResultBlock)(ZCNetWorkCode code,id _Nullable obj,NSDiction
                 config:(ZCLibConfig *) libConfig
                     start:(void(^)(void))startBlock
                   success:(void(^)(NSString *fileName,NSString *fileURL,ZCNetWorkCode code)) successBlock
-                     fail:(void(^)(ZCNetWorkCode errorCode,NSString *errorMsg)) failBlock;
+                  fail:(void(^)(ZCNetWorkCode errorCode,NSString *errorMsg)) failBlock;
+
+/// 聊天组合消息附件上传。uploadId 只作为本地任务取消令牌，不会透传到服务端。
++(void)fileUploadForLeave:(NSString *)filePath
+                  uploadId:(NSString *)uploadId
+                    config:(ZCLibConfig *)libConfig
+                     start:(void (^ _Nullable)(void))startBlock
+                  progress:(void (^ _Nullable)(CGFloat progress))progressBlock
+                   success:(void (^)(NSString *fileName, NSString *fileURL, ZCNetWorkCode code))successBlock
+                      fail:(void (^)(ZCNetWorkCode errorCode, NSString * _Nullable errorMsg))failBlock;
+
+/// 取消聊天组合消息附件上传。
++(void)cancelFileUploadForLeaveWithUploadId:(NSString *)uploadId;
 
 /**
  *   获取 留言模板基础配置 2.7.1新增
@@ -209,6 +266,12 @@ typedef void(^SobotKitResultBlock)(ZCNetWorkCode code,id _Nullable obj,NSDiction
                             success:(void(^)(NSDictionary *dict,NSMutableArray * typeArr,ZCNetWorkCode sendCode)) successBlock
                              failed:(void(^)(NSString *errorMessage,ZCNetWorkCode errorCode)) failedBlock;
 
+
+/// 查询当前留言方式；只接受 1 工单或 2 离线，失败统一交由调用方使用初始化方式兜底。
+/// uid 为当前访客，groupId 无值时明确发送空字符串；completion 始终在主线程回调。
++(void)resolveOwnedLeaveWithUid:(NSString *)uid
+                       groupId:(NSString *)groupId
+                    completion:(void (^)(BOOL success, NSInteger msgToTicketFlag))completion;
 
 /// 获取 选择留言模版
 /// @param config config description
@@ -339,6 +402,13 @@ typedef void(^SobotKitResultBlock)(ZCNetWorkCode code,id _Nullable obj,NSDiction
 +(void)loginOutPush:(void (^)(NSString *, NSString *,NSError *))resultBlock;
 +(void)logOut:(ZCLibConfig *)config;
 
+/**
+ 幂等停止当前大模型机器人的静默提醒轮询。
+
+ SobotKit 只通过此公开门面关闭轮询，不直接依赖内部解析器。
+ */
++(void)stopAiAgentNoSpeakPolling;
+
 
 /// 查询热点问题引导语
 /// @param _config <#_config description#>
@@ -392,6 +462,17 @@ typedef void(^SobotKitResultBlock)(ZCNetWorkCode code,id _Nullable obj,NSDiction
           progress:(void (^)(SobotChatMessage *message))progressBlock
               fail:(void (^)(SobotChatMessage *message,NSString *errorMsg, ZCNetWorkCode code))failBlock;
 
+
+
+
++(void)uploadChatFile:(NSString *)filePath
+                      type:(SobotMessageType) msgType
+                      params:(ZCLibSendMessageParams *) sendParams
+                    config:(ZCLibConfig *) _config
+                     start:(void (^)(NSString *url))startBlock
+                   success:(void (^)(NSString *fileName,NSString *url,NSString *snapshotURL, ZCNetWorkCode code))successBlock
+                  progress:(void (^)(CGFloat progress)) progressBlock
+                 fail:(void (^)(ZCNetWorkCode code,NSString *errorMsg))failBlock;
 
 /// 机器人评价
 /// @param config 获取uid、cid、robotFlag
@@ -624,6 +705,39 @@ typedef void(^SobotKitResultBlock)(ZCNetWorkCode code,id _Nullable obj,NSDiction
  大模型机器人是否已经评价过
  */
 +(void)isCommentAiAgent:(ZCLibConfig *)config result:(void (^)(ZCNetWorkCode, int, NSString *))resultBlock;
+
+/**
+ 检查当前会话是否可发起满意度评价邀请。
+
+ 本接口用于“会话结束自动邀评”前置判断，当前业务只在人工会话结束/超时结束时调用。
+ 接口成功时由服务端返回 isComment：
+ - 0：允许邀评，调用方继续展示评价入口/弹窗。
+ - 其它值：不允许邀评，调用方应静默拦截，不新增访客侧提示。
+ 接口失败或响应异常时，调用方按原有本地评价逻辑继续判断，避免网络问题阻断现有流程。
+
+ @param config 当前会话配置，必须包含 uid 和 cid。
+ @param type 评价对象类型，0=机器人，1=人工；本次人工自动邀评固定传 1。
+ @param commentType 评价触发类型，1=主动评价，0=邀请评价；会话结束自动邀评固定传 0。
+ @param resultBlock code 为接口调用结果；isComment 为服务端可邀评状态；msg 为服务端返回说明。
+ */
++(void)isComment:(ZCLibConfig *)config type:(NSInteger)type commentType:(NSInteger)commentType result:(void (^)(ZCNetWorkCode code, NSInteger isComment, NSString *msg))resultBlock;
+
+#if SOBOT_ENABLE_NEW_EVALUATION
+// 本次评价改动仅在开启宏时编译；关闭保留原流程。
+/// 新邀请查询使用原身份快照；MANUAL为0、SYSTEM为1，本地自动邀请不传inviteMsgId。
++(void)isComment:(ZCLibConfig *)config type:(NSInteger)type commentType:(NSInteger)commentType evaluationEntry:(NSString * _Nullable)evaluationEntry inviteMsgId:(NSString * _Nullable)inviteMsgId result:(void (^)(ZCNetWorkCode code, NSInteger isComment, NSString *msg))resultBlock;
+#endif
+
+/**
+ 记录一次人工会话自动邀评次数。
+
+ 当 isComment 返回 0 且 SDK 实际展示了评价入口/弹窗后调用。
+ 该接口只负责计数，失败不阻断评价展示和提交，也不向访客展示错误提示。
+
+ @param config 当前会话配置，必须包含 uid。
+ @param resultBlock code 为接口调用结果；msg 为服务端返回说明。
+ */
++(void)recordInviteFreq:(ZCLibConfig *)config result:(void (^)(ZCNetWorkCode code, NSString *msg))resultBlock;
 
 
 /**

@@ -122,7 +122,7 @@
 "暂无相关信息" = "Không có thông tin liên quan";
 "邮箱不能为空" = "Email không được để trống";
 "请输入正确的邮箱" = "Vui lòng nhập email vaild của bạn";
-"邮箱" = "Chào mừng bạn đến góp ý cho dịch vụ của chúng tôi ~";
+"邮箱" = "Địa chỉ email";
 "欢迎给我们的服务提建议~" = "Chào mừng bạn đến góp ý cho dịch vụ của chúng tôi ~";
 "要删除这个视频吗?" = "Bạn có muốn xóa video này không?";
 "要删除这张图片吗？" = "Bạn muốn xóa hình ảnh này?";
@@ -229,7 +229,7 @@
 "重新填写信息" = "Điền lại thông tin";
 "请选择是否解决了您的问题" = "Vui lòng chọn nếu vấn đề của bạn được giải quyết";
 "标签" = "Thẻ";
-"是否解决" = "Giải quyết";
+"是否解决" = "Đã giải quyết chưa?";
 "引用" = "Trích dẫn";
 "我" = "Tôi";
 "机器人" = "Người máy";
@@ -339,3 +339,17 @@
 "工单编号" = "Mã đơn công việc";
 "已复制工单编号" = "Đã sao chép số phiếu hỗ trợ";
 "点击上传" = "Nhấp để tải lên";
+"最多只能选择 10 个附件" = "Bạn chỉ có thể chọn tối đa 10 tệp đính kèm";
+"上传中 · %ld%%" = "Đang tải lên · %ld%%";
+"上传失败" = "Tải lên không thành công";
+"删除附件" = "Xóa tệp đính kèm";
+"重新上传" = "Tải lên lại";
+"发送失败" = "Gửi thất bại";
+"重发" = "Gửi lại";
+"最多添加 10 个附件" = "Thêm tối đa 10 tệp đính kèm";
+"不支持该类型的文件上传" = "Không hỗ trợ tải lên loại tệp này";
+/* 在线附件上传前的本地类型校验提示；服务端上传失败仍使用原有文案。 */
+"文件类型不支持" = "Không hỗ trợ tải lên loại tệp này";
+
+/* 在线附件类型拒绝提示：%@ 为带点的文件后缀。 */
+"不支持发送 %@ 类型文件" = "Không hỗ trợ gửi tệp loại %@";

@@ -53,6 +53,7 @@ namespace SobotChatClient
         public bool hideManualEvaluationLabels;
 
         public string leaveMsgGroupId;
+        public string leaveParamsExtends;
         public bool leaveCompleteCanReply;
         public bool isShowLog;
 

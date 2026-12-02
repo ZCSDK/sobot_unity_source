@@ -37,6 +37,7 @@ public class SobotBridge {
     private static final String ORDER_CARD_GOODS_CLASS = "com.sobot.chat.api.model.OrderCardContentModel$Goods";
     private static final String SOBOT_LOCATION_CLASS = "com.sobot.chat.api.model.SobotLocationModel";
     private static final String AUTO_SEND_MSG_MODE_CLASS = "com.sobot.chat.api.enumtype.SobotAutoSendMsgMode";
+    private static final String LEAVE_MSG_FIELD_CLASS = "com.sobot.chat.api.model.SobotLeaveMsgFieldModel";
     private static final String CUSTOM_CARD_CLASS = "com.sobot.chat.api.model.customcard.SobotChatCustomCard";
     private static final String CUSTOM_GOODS_CLASS = "com.sobot.chat.api.model.customcard.SobotChatCustomGoods";
     private static final String CUSTOM_MENU_CLASS = "com.sobot.chat.api.model.customcard.SobotChatCustomMenu";
@@ -61,6 +62,7 @@ public class SobotBridge {
             String api_host = optString(params, "api_host");
             String app_key = optString(params, "app_key");
             applyApiHost(api_host);
+            ZCSobotApi.setShowDebug(true);
             ZCSobotApi.initSobotSDK(app, app_key, "");
             UnityPlayer.UnitySendMessage("ZCSobotApi", "OnInitResult", "success");
         } catch (Exception e) {
@@ -283,6 +285,7 @@ public class SobotBridge {
         applyOptionalBooleanSetter(info, "setHideRototEvaluationLabels", params, "hideRototEvaluationLabels");
         applyOptionalBooleanSetter(info, "setHideManualEvaluationLabels", params, "hideManualEvaluationLabels");
         applyStringSetter(info, "setLeaveMsgGroupId", optString(params, "leaveMsgGroupId"));
+        applyLeaveParamsExtends(info, params);
         applyConsultingContent(info, params);
         applyOrderGoodsInfo(info, params);
         applyStringSetter(info, "setCusMoreArray", optString(params, "cusMoreArray"));
@@ -513,6 +516,18 @@ public class SobotBridge {
     }
 
     /**
+     * 返回第一个非空字符串。
+     * @param values 候选字符串列表。
+     */
+    private static String firstNonEmpty(String... values) {
+        if (values == null) return "";
+        for (String value : values) {
+            if (!isEmpty(value)) return value;
+        }
+        return "";
+    }
+
+    /**
      * 判断多个字段中是否至少存在一个有效值。
      * @param params 参数 JSON 对象。
      * @param keys 需要检查的字段名列表。
@@ -639,6 +654,92 @@ public class SobotBridge {
         applyStringSetter(location, "setLocalName", optString(params, "localName"));
         applyStringSetter(location, "setSnapshot", optString(params, "file"));
         return location;
+    }
+
+    /**
+     * 设置留言转工单对接字段。
+     * @param info Information 对象。
+     * @param params Unity 参数解析后的 JSON 对象。
+     */
+    private static void applyLeaveParamsExtends(Object info, JSONObject params) throws Exception {
+        JSONArray array = optJSONArray(params, "leaveParamsExtends");
+        if (array == null || array.length() == 0) return;
+
+        List<Object> leaveParamsExtends = buildLeaveParamsExtends(array);
+        if (leaveParamsExtends.isEmpty()) return;
+
+        applyObjectSetter(info, "setLeaveParamsExtends", leaveParamsExtends);
+        Log.d(TAG, "setLeaveParamsExtends size=" + leaveParamsExtends.size());
+    }
+
+    /**
+     * 构造 Android SDK 的留言转工单对接字段列表。
+     * 字段名兼容 fieldId/fieldValue/fieldVariableName 和 id/value/variableName 两种写法。
+     * @param array Unity 传入的留言扩展字段数组。
+     */
+    private static List<Object> buildLeaveParamsExtends(JSONArray array) throws Exception {
+        List<Object> fields = new ArrayList<>();
+        Class<?> fieldClass = Class.forName(LEAVE_MSG_FIELD_CLASS);
+
+        for (int i = 0; i < array.length(); i++) {
+            JSONObject item = array.optJSONObject(i);
+            if (item == null) continue;
+
+            String fieldId = firstNonEmpty(
+                optString(item, "fieldId"),
+                optString(item, "id"),
+                optString(item, "field_id")
+            );
+            String fieldValue = firstNonEmpty(
+                optString(item, "fieldValue"),
+                optString(item, "value"),
+                optString(item, "field_value")
+            );
+            String fieldVariableName = firstNonEmpty(
+                optString(item, "fieldVariableName"),
+                optString(item, "variableName"),
+                optString(item, "variable_name"),
+                optString(item, "fieldVariable"),
+                optString(item, "field_variable")
+            );
+
+            if (isEmpty(fieldId) || isEmpty(fieldValue) || isEmpty(fieldVariableName)) {
+                Log.w(TAG, "skip invalid leaveParamsExtends item index=" + i);
+                continue;
+            }
+
+            Object field = newLeaveMsgField(fieldClass, fieldId, fieldValue, fieldVariableName);
+            fields.add(field);
+        }
+
+        return fields;
+    }
+
+    /**
+     * 创建单个 SobotLeaveMsgFieldModel，优先使用三参构造函数，失败后回退到 setter。
+     * @param fieldClass Android SDK 的 SobotLeaveMsgFieldModel 类。
+     * @param fieldId 对接型字段 id。
+     * @param fieldValue 对接型字段值。
+     * @param fieldVariableName 对接型字段变量名。
+     */
+    private static Object newLeaveMsgField(Class<?> fieldClass,
+                                           String fieldId,
+                                           String fieldValue,
+                                           String fieldVariableName) throws Exception {
+        try {
+            return fieldClass
+                .getConstructor(String.class, String.class, String.class)
+                .newInstance(fieldId, fieldValue, fieldVariableName);
+        } catch (Exception ignored) {
+            Object field = fieldClass.getDeclaredConstructor().newInstance();
+            applyStringSetter(field, "setFieldId", fieldId);
+            applyStringSetter(field, "setId", fieldId);
+            applyStringSetter(field, "setFieldValue", fieldValue);
+            applyStringSetter(field, "setValue", fieldValue);
+            applyStringSetter(field, "setFieldVariableName", fieldVariableName);
+            applyStringSetter(field, "setVariableName", fieldVariableName);
+            return field;
+        }
     }
 
     /**
@@ -863,6 +964,7 @@ public class SobotBridge {
     private static void applyApiHost(String api_host) {
         if (isEmpty(api_host)) return;
         String[] classNames = {
+            "com.sobot.chat.api.apiUtils.SobotBaseUrl",
             "com.sobot.chat.SobotBaseUrl",
             "com.sobot.chat.api.SobotBaseUrl"
         };
@@ -871,6 +973,7 @@ public class SobotBridge {
                 Class<?> clazz = Class.forName(className);
                 Method method = clazz.getMethod("setApi_Host", String.class);
                 method.invoke(null, api_host);
+                Log.d(TAG, "setApi_Host via " + className + " value=" + api_host);
                 return;
             } catch (Exception ignored) {
                 Log.d(TAG, "skip unsupported api_host setter: " + className);

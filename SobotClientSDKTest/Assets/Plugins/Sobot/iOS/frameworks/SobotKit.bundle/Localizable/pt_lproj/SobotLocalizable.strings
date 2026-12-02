@@ -229,7 +229,7 @@
 "重新填写信息" = "Preencher a informação novamente";
 "请选择是否解决了您的问题" = "Por favor, escolha se o seu problema foi resolvido";
 "标签" = "Rótulo";
-"是否解决" = "Resolvido";
+"是否解决" = "Resolvido?";
 "引用" = "Citação";
 "我" = "Eu";
 "机器人" = "Robô";
@@ -339,3 +339,17 @@
 "工单编号" = "Número do ticket";
 "已复制工单编号" = "Número do ticket copiado";
 "点击上传" = "Clique para carregar";
+"最多只能选择 10 个附件" = "Pode selecionar até 10 anexos";
+"上传中 · %ld%%" = "A carregar · %ld%%";
+"上传失败" = "Falha ao carregar";
+"删除附件" = "Eliminar anexo";
+"重新上传" = "Carregar novamente";
+"发送失败" = "Falha ao enviar";
+"重发" = "Reenviar";
+"最多添加 10 个附件" = "Adicione no máximo 10 anexos";
+"不支持该类型的文件上传" = "Este tipo de arquivo não é compatível";
+/* 在线附件上传前的本地类型校验提示；服务端上传失败仍使用原有文案。 */
+"文件类型不支持" = "Este tipo de arquivo não é compatível";
+
+/* 在线附件类型拒绝提示：%@ 为带点的文件后缀。 */
+"不支持发送 %@ 类型文件" = "O envio de arquivos do tipo %@ não é compatível";

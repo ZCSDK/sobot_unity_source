@@ -131,6 +131,13 @@
 @property (nonatomic,assign) BOOL navcBarHidden;
 
 /**
+ * 使用系统导航栏时，是否把 SDK 导航背景延伸到系统导航栏上方区域。
+ * 默认 NO，由系统自行渲染状态栏、相机及折叠屏系统工具区域。
+ * 设置 YES 时沿用 SDK 顶部补色效果；仅在 navcBarHidden == NO 时生效。
+ **/
+@property (nonatomic,assign) BOOL enableSystemNavigationBarTopBackground;
+
+/**
  *   人工状态，是否可以发送位置
  【 注意：
  由于各家定位插件特别多，智齿没有实现选择位置功能，所以需要自行传递位置到SDK以及打开显示，步骤如下：
@@ -337,6 +344,15 @@
  *  产品信息
  */
 @property(nonatomic,strong) ZCProductInfo *productInfo;
+
+/**
+ *  访客点击待发送商品卡片的「发送」按钮后，是否隐藏原待发送商品卡片。
+ *
+ *  默认 NO，保持历史行为：发送后原 ZCChatSendGoodsCell 仍停留在聊天列表中。
+ *  设置 YES 后，只要 SDK 已经发起商品卡片发送动作，就会立即移除当前会话内
+ *  由 productInfo 生成的待发送商品卡片，并通过本地状态避免同一会话内再次生成。
+ */
+@property (nonatomic,assign) BOOL isHideSendGoodsCardAfterSend;
 //
 ///**
 // * 需要发送的订单信息
